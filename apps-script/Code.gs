@@ -370,3 +370,20 @@ function isAllowed_(email) {
   }
   return list.split('\n').indexOf(email) >= 0;
 }
+
+// Run this once from the Apps Script editor (choose testSetup, click Run, allow everything).
+// It checks the StokPas server setup and writes the result to the execution log.
+function testSetup() {
+  const out = [];
+  const cid = PropertiesService.getScriptProperties().getProperty('OAUTH_CLIENT_ID');
+  out.push('OAUTH_CLIENT_ID: ' + (cid ? 'OK (' + cid.slice(0, 12) + '...)' : 'MISSING'));
+  try {
+    const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=test', { muteHttpExceptions: true });
+    out.push('Google sign-in check: OK (connection works, HTTP ' + r.getResponseCode() + ')');
+  } catch (e) { out.push('Google sign-in check: FAILED ' + e.message); }
+  const sh = SpreadsheetApp.getActive().getSheetByName('Users');
+  out.push('Users tab: ' + (sh ? Math.max(sh.getLastRow() - 1, 0) + ' email(s)' : 'MISSING (only the owner can sign in)'));
+  out.push('Owner: ' + Session.getEffectiveUser().getEmail());
+  Logger.log(out.join('\n'));
+  return out.join('\n');
+}
