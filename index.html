@@ -266,7 +266,7 @@ const lab=i=>i.c?i.c+" | "+i.n:i.n;
 // ---------- server connection + Google sign-in ----------
 // Fill these two after setup (see SETUP.md).
 const API_URL="PASTE_APPS_SCRIPT_WEB_APP_URL_HERE";   // https://script.google.com/macros/s/.../exec
-const CLIENT_ID="PASTE_OAUTH_CLIENT_ID_HERE";         // ....apps.googleusercontent.com
+const CLIENT_ID="504185838603-hnatj6j8iaqldfai0uv8p1l3jgrs5v6l.apps.googleusercontent.com";         // ....apps.googleusercontent.com
 let idTok="",tokExp=0,tokWait=[],gisInit=false;
 function jwtExp(t){try{const p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return Number(JSON.parse(decodeURIComponent(escape(atob(p)))).exp)||0;}catch(e){return 0;}}
 function jwtEmail(t){try{const p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return String(JSON.parse(decodeURIComponent(escape(atob(p)))).email||"");}catch(e){return "";}}
