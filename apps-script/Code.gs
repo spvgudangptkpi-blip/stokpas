@@ -142,12 +142,21 @@ function saveRows(type, outlet, lines) {
   if (!lines || !lines.length || lines.length > 200) throw new Error('Nothing to save.');
   const email = me_();
   if (!email) throw new Error('Your email was not detected. Sign in with your Google account.');
-  const maps = unitMaps_(), codeOf = {};
-  itemRows_().forEach(i => { if (!(i.n in codeOf)) codeOf[i.n] = i.c; });
+  const maps = unitMaps_(), codeOf = {}, itemOf = {};
+  itemRows_().forEach(i => { if (!(i.n in codeOf)) codeOf[i.n] = i.c; const k = norm_(i.n); if (!itemOf[k]) itemOf[k] = i.n; });
+  // Only customers in the Lists tab and products in the Items tab can be saved.
+  if (outlet) {
+    const o = outletNames_().find(x => norm_(x) === norm_(outlet));
+    if (!o) throw new Error('Customer "' + outlet + '" is not in the customer list. Add it to the Lists tab first.');
+    outlet = o;
+  }
   const now = new Date();
   const rows = lines.map(l => {
     const q = Number(l.q), u = String(l.u || '').trim().toUpperCase();
     if (!l.n || !u || !(q > 0)) throw new Error('Each line needs a product, quantity above 0 and UoM.');
+    const known = itemOf[norm_(l.n)];
+    if (!known) throw new Error('Product "' + l.n + '" is not in the Items list. Add it to the sheet first.');
+    l = { n: known, q: l.q, u: l.u };
     const us = unitsFor_(codeOf[String(l.n)], l.n, maps);
     let ratio = 1, baseU = '';
     if (us) {
@@ -207,7 +216,13 @@ function getReport(fromS, toS, storage) {
   return { from: fromS, to: toS, storage: storage, rows: rows, email: me_(), company: COMPANY, tz: tz };
 }
 
+function outletNames_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName('Lists'), n = sh.getLastRow() - 1;
+  return n < 1 ? [] : sh.getRange(2, 1, n, 1).getValues().map(r => String(r[0])).filter(x => x.trim());
+}
+
 // ---------- add new customer / product ----------
+// Turned off: products and customers must be added in the sheet itself.
 function lastIdx_(vals) {
   for (let i = vals.length - 1; i >= 0; i--) if (String(vals[i]).trim() !== '') return i;
   return -1;
@@ -218,6 +233,7 @@ function noteNew_(ss, type, name) {
   sh.appendRow([new Date(), me_(), type, name]);
 }
 function addOutlet(name) {
+  throw new Error('Adding new customers from the app is turned off. Add it to the Lists tab in the sheet.');
   name = norm_(name);
   if (name.length < 2 || name.length > 120) throw new Error('Name must be 2 to 120 characters.');
   const lock = LockService.getScriptLock();
@@ -235,6 +251,7 @@ function addOutlet(name) {
   } finally { lock.releaseLock(); }
 }
 function addProduct(name) {
+  throw new Error('Adding new products from the app is turned off. Add it to the Items tab in the sheet.');
   name = norm_(name);
   if (name.length < 2 || name.length > 160) throw new Error('Name must be 2 to 160 characters.');
   const lock = LockService.getScriptLock();
@@ -315,7 +332,7 @@ function getStockMany(names) {
 // Script property OAUTH_CLIENT_ID = the OAuth Web client ID used by the page.
 // =====================================================================
 const API_FNS = { getData: getData, getStock: getStock, getStockAll: getStockAll, saveRows: saveRows,
-  getReport: getReport, addOutlet: addOutlet, addProduct: addProduct, getOrder: getOrder, getStockMany: getStockMany };
+  getReport: getReport, getOrder: getOrder, getStockMany: getStockMany };
 
 function doPost(e) {
   let body;

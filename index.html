@@ -56,7 +56,7 @@ input,select,button{font-family:inherit;color:var(--fg);box-sizing:border-box}
 .cfa{display:flex;gap:10px}.cfa button{flex:1;padding:14px;border-radius:14px;font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer}
 .cfn{background:transparent;color:var(--fg);border:1px solid var(--line)}.cfy{background:var(--in,var(--acc));color:#06150b;border:0}
 .chips{align-items:center}.chips button.rf{width:34px;height:34px;padding:0;font-size:17px;color:var(--mut);background:transparent;border:1px solid var(--line)}
-.sug .addnew{background:rgba(52,196,124,.08)}.sug .addnew b{color:var(--ok)}
+.sug .nomatch{color:var(--mut);font-size:13px;cursor:default}
 #stock{display:block;border-radius:16px;font-size:14px;line-height:1.35}
 #stock small{display:block;font-size:12px;color:var(--mut);margin-top:3px}
 .chips button.rp{width:auto;padding:7px 14px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);font-size:13px;font-weight:500}
@@ -371,11 +371,9 @@ function suggest(inp,sug,list,onpick,kind){
     d.onclick=()=>{inp.value=h.val;sug.style.display="none";xs();onpick();};
     sug.appendChild(d);
   });
-  if(q.length>=2){
-    const d=document.createElement("div");d.className="addnew";
-    const b=document.createElement("b");b.textContent=kind==="P"?"+ ADD NEW PRODUCT":"+ ADD NEW CUSTOMER";
-    d.appendChild(b);d.appendChild(document.createTextNode(q));
-    d.onclick=()=>askAdd(kind,q,inp,sug);
+  if(!hits.length){   // new products/customers can't be added from the app
+    const d=document.createElement("div");d.className="nomatch";
+    d.textContent="No match. Only "+(kind==="P"?"products in the Items list":"customers in the Lists tab")+" can be used.";
     sug.appendChild(d);
   }
   sug.style.display=sug.childNodes.length?"block":"none";
@@ -630,7 +628,7 @@ async function findOrder(){
     if(!r){say("Order "+no+" was not found in RawBreak.");}
     else{
       ord={no:r.no,date:r.date,customer:r.customer,custKnown:r.custKnown,lines:r.lines.map(x=>{
-        const l={c:x.c,n:x.n,q:Number(x.q)||0,oq:Number(x.q)||0,u:x.u,ou:x.u,us:x.us||null,known:x.known,on:true,extra:false,bad:""};
+        const l={c:x.c,n:x.n,q:Number(x.q)||0,oq:Number(x.q)||0,u:x.u,ou:x.u,us:x.us||null,known:x.known,on:!!x.known,extra:false,bad:""};
         if(l.us&&!l.us.find(y=>y.u===l.u)){l.bad="Order UoM "+(l.u||"(blank)")+" is not set up for this item";l.u=baseOf(l.us)||l.us[0].u;}
         return l;})};
       ostk={};drawOrder();
@@ -651,18 +649,18 @@ function drawOrder(){
   C.style.display="block";
   $("ono2").textContent=ord.no;$("odate").textContent=ord.date||"";
   $("ocu").textContent=ord.customer||"(no customer)";
-  $("ocw").textContent=!ord.customer?"This order has no customer in RawBreak, so it cannot be saved.":ord.custKnown?"":"This customer is not in the customer list yet. It will still be saved with this name.";
+  $("ocw").textContent=!ord.customer?"This order has no customer in RawBreak, so it cannot be saved.":ord.custKnown?"":"This customer is not in the customer list (Lists tab), so this order can't be saved. Add the customer to the sheet first.";
   const need={};ord.lines.forEach(l=>{if(l.on)need[l.n]=(need[l.n]||0)+l.q*unitR(l);});
   L.textContent="";
   ord.lines.forEach((l,i)=>{
     const row=mk("div","oi"+(l.on?"":" off")),a=mk("div","l1");
     const ck=document.createElement("input");ck.type="checkbox";ck.checked=l.on;ck.setAttribute("aria-label","Include "+l.n);
-    ck.onchange=()=>{l.on=ck.checked;drawOrder();};
+    ck.disabled=!l.known;ck.onchange=()=>{l.on=ck.checked&&l.known;drawOrder();};
     const t=mk("div","t"),b=mk("b");
     b.textContent=[l.c,l.extra?"":"Order "+nfmt(l.oq)+" "+l.ou].filter(Boolean).join(" · ");
     if(l.extra)b.appendChild(mk("span","ex",(l.c?" · ":"")+"Added"));
     t.appendChild(b);t.appendChild(document.createTextNode(l.n));
-    if(!l.known)t.appendChild(mk("span","st short","Not in the item list"));
+    if(!l.known)t.appendChild(mk("span","st short","Not in the Items list, so it can't be saved"));
     if(l.bad)t.appendChild(mk("span","st short",l.bad));
     if(l.n in ostk){
       const s=ostk[l.n],short=l.on&&need[l.n]>s+1e-9||s<=1e-9;
@@ -675,7 +673,7 @@ function drawOrder(){
     const m=mk("button","step","−"),p=mk("button","step","+");m.type=p.type="button";
     const q=document.createElement("input");q.type="number";q.inputMode="decimal";q.min="0";q.value=nfmt(l.q);
     if(!l.extra&&(l.q!==l.oq||l.u!==l.ou))q.className="chg";
-    const setQ=v=>{l.q=Math.max(0,Math.round(v*1000)/1000);l.on=l.q>0;drawOrder();};
+    const setQ=v=>{l.q=Math.max(0,Math.round(v*1000)/1000);l.on=l.q>0&&l.known;drawOrder();};
     m.onclick=()=>setQ(l.q-1);p.onclick=()=>setQ(l.q+1);
     q.onchange=()=>setQ(Number(q.value)||0);
     const u=document.createElement("select");u.setAttribute("aria-label","UoM");
@@ -718,6 +716,7 @@ function scanLines(){
 function saveScan(ok){
   if(busy||!ord)return;
   if(!ord.customer){say("This order has no customer, so it cannot be saved.");return;}
+  if(!ord.custKnown){say("Customer "+ord.customer+" is not in the customer list. Add it to the Lists tab, then find the order again.");return;}
   const r=scanLines();if(r.err){say(r.err);return;}
   if(!r.ls.length){say("Check at least one item.");return;}
   if(!ok){confirmScan(r.ls);return;}
@@ -815,7 +814,7 @@ function initScan(){
   $("cam").onclick=()=>{if(camOn)stopCam();else openCam();};
   $("camx").onclick=()=>stopCam();
   $("cfile").onchange=()=>fromPhoto($("cfile").files[0]);
-  $("oall").onclick=()=>{if(!ord)return;const on=ord.lines.some(l=>l.on);ord.lines.forEach(l=>{l.on=!on;});drawOrder();};
+  $("oall").onclick=()=>{if(!ord)return;const on=ord.lines.some(l=>l.on);ord.lines.forEach(l=>{l.on=!on&&l.known;});drawOrder();};
   $("xprod").oninput=()=>{suggest($("xprod"),$("xsug"),pl,xPick,"P");xs();xPick();};
   $("xpx").onclick=()=>{$("xprod").value="";$("xsug").style.display="none";xs();xPick();$("xprod").focus();};
   $("xqm").onclick=()=>{$("xqty").value=Math.max(0,(Number($("xqty").value)||0)-1);};
