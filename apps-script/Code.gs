@@ -172,7 +172,11 @@ function saveRows(type, outlet, lines) {
   lock.waitLock(15000);
   try {
     const sh = SpreadsheetApp.getActive().getSheetByName('Log');
-    sh.getRange(sh.getLastRow() + 1, 1, out.length, 10).setValues(out);
+    const start = sh.getLastRow() + 1;
+    sh.getRange(start, 1, out.length, 10).setValues(out);
+    // Column K = running balance text. Copy the formula from K2 so new rows get it too.
+    if (start > 2 && sh.getRange('K2').getFormula())
+      sh.getRange('K2').copyTo(sh.getRange(start, 11, out.length, 1), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false);
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
   return out.length;
